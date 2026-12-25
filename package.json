@@ -32,7 +32,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=18.3"
   },
   "allowScripts": {
     "esbuild@0.25.12": true,

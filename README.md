@@ -114,7 +114,7 @@ the app itself.
 ### Flags
 
 ```bash
-myth publish [--name <shortName>] [--default] [--force] [--staging] [--api <url>]
+myth publish [--name <shortName>] [--default] [--force] [--staging] [--api <url>] [--yes]
 ```
 
 | Flag | Default | Meaning |
@@ -124,6 +124,9 @@ myth publish [--name <shortName>] [--default] [--force] [--staging] [--api <url>
 | `--force` | unset | Publish even when the target URL already serves identical content. Without it, an exact served-tree match no-ops (no commit minted). |
 | `--staging` | unset (publishes to prod) | Publish to `api.llama.space` instead of `api.mythwork.ai`. |
 | `--api` | derived from `--staging` | Override the worker base URL (escape hatch for local dev). |
+| `--yes` | unset | Upload without asking. `myth publish` otherwise asks first, and refuses when there is no terminal, unless the project is named by `MYTH_PROJECT_ID` or a config `projectId`, or `MYTH_SESSION_TOKEN` is set. |
+
+An unknown option or extra argument stops the command before anything is uploaded.
 
 > The entry point is auto-detected at the edge (`main.tsx` / `index.tsx` / `App.tsx` / `src/*`); there's no publish-time `--entry` flag in the source model.
 

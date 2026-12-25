@@ -3,14 +3,76 @@
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
+import { parseArgs, promisify, type ParseArgsConfig } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
 const args = process.argv.slice(2);
 const command = args[0];
 
+const STRING = { type: "string" } as const;
+const SWITCH = { type: "boolean" } as const;
+
+const COMMAND_ARGS: Record<string, ParseArgsConfig> = {
+  clone: { allowPositionals: true },
+  pull: {
+    allowPositionals: true,
+    options: { staging: SWITCH, api: STRING, dir: STRING },
+  },
+  eject: {
+    allowPositionals: true,
+    options: { staging: SWITCH, api: STRING, dir: STRING },
+  },
+  init: {},
+  run: {
+    options: {
+      entry: { type: "string", short: "e" },
+      port: { type: "string", short: "p" },
+      stage: STRING,
+    },
+  },
+  publish: {
+    options: {
+      name: STRING,
+      default: SWITCH,
+      apex: SWITCH,
+      staging: SWITCH,
+      force: SWITCH,
+      api: STRING,
+      "no-wait": SWITCH,
+      watch: SWITCH,
+      subscribe: STRING,
+      yes: SWITCH,
+    },
+  },
+  unpublish: { options: { name: STRING, staging: SWITCH, api: STRING } },
+};
+
+/** Returns what is wrong with a command's arguments, or null. */
+export function argsError(command: string, commandArgs: string[]): string | null {
+  const config = COMMAND_ARGS[command];
+  if (!config) return null;
+  try {
+    const { values } = parseArgs({ ...config, args: commandArgs });
+    const empty = Object.entries(values).find(([, value]) => value === "");
+    return empty ? `--${empty[0]} requires a value` : null;
+  } catch (err) {
+    return (err as Error).message;
+  }
+}
+
 async function main() {
+  const commandArgs = args.slice(1);
+  if (commandArgs.includes("--help") || commandArgs.includes("-h")) {
+    printHelp();
+    return;
+  }
+  const problem = command ? argsError(command, commandArgs) : null;
+  if (problem) {
+    console.error(`[myth] ${problem}`);
+    console.error("[myth] Run `myth --help` for usage.");
+    process.exit(1);
+  }
   switch (command) {
     case "clone":
       await clone(args[1]);
@@ -81,6 +143,8 @@ Usage:
                [--api <url>]     Unchanged content no-ops unless --force.
                [--no-wait]       Skip build-status streaming; exit after upload.
                [--watch]         Stream build status even in non-TTY / CI.
+               [--yes]           Skip the question asked when neither
+                                 MYTH_PROJECT_ID nor a projectId names the project.
                [--subscribe <t>] Stream status for an already-published tree.
                                  Default backend is prod (api.mythwork.ai);
                                  --staging uses api.llama.space.
@@ -388,6 +452,7 @@ export interface PubArgs {
   force: boolean;
   noWait: boolean;
   watch: boolean;
+  yes: boolean;
 }
 
 export function parsePubArgs(pubArgs: string[]): PubArgs {
@@ -397,6 +462,7 @@ export function parsePubArgs(pubArgs: string[]): PubArgs {
   const force = pubArgs.includes("--force");
   const noWait = pubArgs.includes("--no-wait");
   const watch = pubArgs.includes("--watch");
+  const yes = pubArgs.includes("--yes");
   let shortName = parseStringFlag(pubArgs, "--name");
   let apex = pubArgs.includes("--default") || pubArgs.includes("--apex");
   // `--name ~apex` is sugar for --default: the reserved ~apex ALIASES key is
@@ -406,7 +472,7 @@ export function parsePubArgs(pubArgs: string[]): PubArgs {
     apex = true;
     shortName = undefined;
   }
-  return { subscribeTree, shortName, apiUrl, staging, apex, force, noWait, watch };
+  return { subscribeTree, shortName, apiUrl, staging, apex, force, noWait, watch, yes };
 }
 
 async function publish(pubArgs: string[]) {
@@ -446,6 +512,7 @@ async function publish(pubArgs: string[]) {
       force: parsed.force,
       noWait: parsed.noWait,
       watch: parsed.watch,
+      yes: parsed.yes,
     });
   } catch (err) {
     if (err instanceof PublishError) {
