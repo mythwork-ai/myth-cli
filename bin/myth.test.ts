@@ -10,6 +10,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {
+  argsError,
   clone,
   isNonEmptyDirectory,
   parseEjectArgs,
@@ -122,7 +123,35 @@ describe('parsePubArgs — existing flags still work', () => {
       force: false,
       noWait: false,
       watch: false,
+      yes: false,
     })
+  })
+})
+
+describe('argsError', () => {
+  it.each([
+    ['publish', ['--dry-run']],
+    ['publish', ['--name=demo', '--stagng']],
+    ['publish', ['my-app']],
+    ['publish', ['--name']],
+    ['unpublish', ['--name', 'demo', '--dry-run']],
+    ['init', ['my-app']],
+  ])('refuses %s %j', (command, args) => {
+    expect(argsError(command, args)).not.toBeNull()
+  })
+
+  it.each([
+    ['publish', []],
+    ['publish', ['--name', 'final-final-final', '--staging', '--apex', '--force']],
+    ['publish', ['--name', '~apex', '--api=http://localhost:8787', '--no-wait', '--watch', '--yes']],
+    ['publish', ['--default', '--subscribe', 'a'.repeat(64)]],
+    ['unpublish', ['--name', 'demo', '--staging']],
+    ['pull', ['demo', '--dir', 'out']],
+    ['eject', ['demo', '--staging']],
+    ['run', ['-e', 'App.tsx', '-p', '5174', '--stage', 'local']],
+    ['clone', ['reveal']],
+  ])('accepts %s %j', (command, args) => {
+    expect(argsError(command, args)).toBeNull()
   })
 })
 

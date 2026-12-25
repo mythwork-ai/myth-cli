@@ -21,6 +21,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { createInterface } from 'node:readline/promises'
 import { loadConfigOrThrow, OrbitConfigError } from '../virtual-html.js'
 import { assembleSourceAndHash } from './build-objects.js'
 import { checkLockfile, formatLockfileDriftMessage } from './lockfile-check.js'
@@ -76,6 +77,8 @@ export interface PublishOptions {
    * which always stream regardless of this flag.
    */
   watch?: boolean
+  /** Publish without asking, when no pinned project or CI token says where to. */
+  yes?: boolean
 }
 
 const PROD_API_URL = 'https://api.mythwork.ai'
@@ -250,6 +253,21 @@ export function shouldStreamBuildStatus(opts: {
   return !opts.noWait && (opts.watch || opts.isTTY || opts.deferred)
 }
 
+async function confirmPublish(question: string): Promise<void> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new OrbitConfigError(
+      `${question} Nothing was uploaded: there is no terminal to ask on. Pass --yes to publish.`,
+    )
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  try {
+    const answer = await rl.question(`[myth] ${question} [y/N] `)
+    if (!/^y(es)?$/i.test(answer.trim())) throw new OrbitConfigError('Nothing was uploaded.')
+  } finally {
+    rl.close()
+  }
+}
+
 /**
  * Public entry point — wired into `bin/myth.ts` as the `publish` case.
  * Throws on hard failures (config missing, build fails, upload aborts);
@@ -335,6 +353,12 @@ export async function publishCommand(opts: PublishOptions): Promise<void> {
         return
       }
     }
+  }
+
+  if (!pinnedProjectId && !process.env.MYTH_SESSION_TOKEN && !opts.yes) {
+    await confirmPublish(
+      `Upload ${built.fileCount} files from ${root} to ${shortName ? `${shortName}.${appZone}` : appZone}?`,
+    )
   }
 
   // 3. Auth (MYTH_SESSION_TOKEN env → ~/.config/myth cache → browser).
