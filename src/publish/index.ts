@@ -261,7 +261,8 @@ async function confirmPublish(question: string): Promise<void> {
   }
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   try {
-    const answer = await rl.question(`[myth] ${question} [y/N] `)
+    const closed = new Promise<string>((resolve) => rl.once('close', () => resolve('')))
+    const answer = await Promise.race([rl.question(`[myth] ${question} [y/N] `), closed])
     if (!/^y(es)?$/i.test(answer.trim())) throw new OrbitConfigError('Nothing was uploaded.')
   } finally {
     rl.close()
@@ -356,9 +357,9 @@ export async function publishCommand(opts: PublishOptions): Promise<void> {
   }
 
   if (!pinnedProjectId && !process.env.MYTH_SESSION_TOKEN && !opts.yes) {
-    await confirmPublish(
-      `Upload ${built.fileCount} files from ${root} to ${shortName ? `${shortName}.${appZone}` : appZone}?`,
-    )
+    const targets = [shortName && `${shortName}.${appZone}`, opts.apex && `the ${appZone} front page`]
+    const target = targets.filter(Boolean).join(' and ') || `a new address on ${appZone}`
+    await confirmPublish(`Upload ${built.fileCount} files from ${root} to ${target}?`)
   }
 
   // 3. Auth (MYTH_SESSION_TOKEN env → ~/.config/myth cache → browser).

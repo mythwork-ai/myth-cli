@@ -134,6 +134,8 @@ describe('argsError', () => {
     ['publish', ['--name=demo', '--stagng']],
     ['publish', ['my-app']],
     ['publish', ['--name']],
+    ['publish', ['--name=']],
+    ['publish', ['--subscribe=']],
     ['unpublish', ['--name', 'demo', '--dry-run']],
     ['init', ['my-app']],
   ])('refuses %s %j', (command, args) => {

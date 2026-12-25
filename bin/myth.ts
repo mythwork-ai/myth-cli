@@ -53,8 +53,9 @@ export function argsError(command: string, commandArgs: string[]): string | null
   const config = COMMAND_ARGS[command];
   if (!config) return null;
   try {
-    parseArgs({ ...config, args: commandArgs });
-    return null;
+    const { values } = parseArgs({ ...config, args: commandArgs });
+    const empty = Object.entries(values).find(([, value]) => value === "");
+    return empty ? `--${empty[0]} requires a value` : null;
   } catch (err) {
     return (err as Error).message;
   }

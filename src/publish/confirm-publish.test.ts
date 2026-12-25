@@ -34,6 +34,12 @@ describe('publishCommand without a terminal', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('names every address it would replace', async () => {
+    await expect(publishCommand({ cwd: root, shortName: 'home', apex: true, force: true })).rejects.toThrow(
+      'to home.myth.work and the myth.work front page?',
+    )
+  })
+
   it('goes ahead with a CI token', async () => {
     vi.stubEnv('MYTH_SESSION_TOKEN', 'fake.jwt.token')
     await expect(publishCommand({ cwd: root })).rejects.not.toThrow('Nothing was uploaded')
